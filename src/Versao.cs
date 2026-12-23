@@ -6,7 +6,7 @@ namespace Otimizador
 {
     static class Versao
     {
-        public const string Atual = "1.1.0";
+        public const string Atual = "1.2.0";
 
         // Onde o app procura atualizações. Vazio = atualização desligada.
         // Com GitHub: "https://github.com/USUARIO/REPOSITORIO/releases/latest/download/"

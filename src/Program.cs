@@ -22,6 +22,8 @@ namespace Otimizador
             App.Admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             App.Config = new Store("config.txt");
             App.Backup = new Store("backup.txt");
+            // 1.2.0: a liberação automática de RAM no Modo Jogo passa a vir desligada, também para quem já usava (uma única vez).
+            if (!App.Config.Tem("migrado.1.2")) { App.Config.Set("mj.ram", "0"); App.Config.Set("migrado.1.2", "1"); }
 
             Atualizacao.LimparSobras();
             if (args.Length >= 2 && args[0] == "--autoteste") { AutoTeste.Rodar(args[1]); return; }
@@ -67,22 +69,30 @@ namespace Otimizador
 
             T("Limpeza: detectar e apagar só o cache (pastas falsas)", () =>
             {
-                string local = Limpeza.Local, roaming = Limpeza.Roaming;
+                string local = Limpeza.Local, roaming = Limpeza.Roaming, win = Limpeza.Windows;
                 string raiz = Path.Combine(Path.GetTempPath(), "OtimizadorTeste-" + Guid.NewGuid().ToString("N"));
                 try
                 {
-                    Limpeza.Local = Path.Combine(raiz, "Local"); Limpeza.Roaming = Path.Combine(raiz, "Roaming");
+                    Limpeza.Local = Path.Combine(raiz, "Local"); Limpeza.Roaming = Path.Combine(raiz, "Roaming"); Limpeza.Windows = Path.Combine(raiz, "Windows");
                     Func<string, string> criar = p => { string c = Path.Combine(raiz, p); Directory.CreateDirectory(Path.GetDirectoryName(c)); File.WriteAllBytes(c, new byte[1000]); return c; };
-                    var cache = new[] { criar(@"Local\Spotify\Data\ab\musica.file"), criar(@"Roaming\discord\Cache\Cache_Data\f_1"), criar(@"Roaming\deezer-desktop\Code Cache\js\x") };
-                    var manter = new[] { criar(@"Local\Spotify\prefs"), criar(@"Roaming\discord\Local Storage\leveldb\000.ldb"), criar(@"Roaming\deezer-desktop\IndexedDB\y") };
+                    Func<string, string> antigo = p => { string c = criar(p); File.SetCreationTimeUtc(c, DateTime.UtcNow.AddDays(-3)); File.SetLastWriteTimeUtc(c, DateTime.UtcNow.AddDays(-3)); return c; };
+                    var cache = new[] { criar(@"Local\Spotify\Data\ab\musica.file"), criar(@"Roaming\discord\Cache\Cache_Data\f_1"), criar(@"Roaming\deezer-desktop\Code Cache\js\x"),
+                        criar(@"Local\Google\Chrome\User Data\Default\Cache\c"), criar(@"Local\Opera Software\Opera GX Stable\Cache\c"), criar(@"Local\NVIDIA\DXCache\s"),
+                        criar(@"Local\Steam\htmlcache\Default\Cache\c"), criar(@"Local\npm-cache\_cacache\n"), criar(@"Local\CrashDumps\d.dmp"),
+                        criar(@"Local\Microsoft\Windows\Explorer\thumbcache_96.db"), antigo(@"Local\Temp\velho.tmp"), antigo(@"Windows\Temp\velho.tmp") };
+                    var manter = new[] { criar(@"Local\Spotify\prefs"), criar(@"Roaming\discord\Local Storage\leveldb\000.ldb"), criar(@"Roaming\deezer-desktop\IndexedDB\y"),
+                        criar(@"Local\Google\Chrome\User Data\Default\Login Data"), criar(@"Local\Google\Chrome\User Data\Default\Network\Cookies"),
+                        criar(@"Local\Steam\htmlcache\Default\Network\Cookies"), criar(@"Local\npm-cache\outro"), criar(@"Local\Microsoft\Windows\Explorer\outro.dat"),
+                        criar(@"Local\Temp\novo.tmp"), criar(@"Local\Packages\5319275A.WhatsAppDesktop_x\LocalState\foto.jpg") };
                     var apps = Limpeza.Detectar();
-                    foreach (var a in apps) { int f; Limpeza.Limpar(a, out f); }
-                    bool ok = !cache.Any(File.Exists) && manter.All(File.Exists);
-                    return string.Join(", ", apps.Select(a => a.Nome + "=" + a.Bytes + "B")) + (ok ? " | cache apagado, login/configurações mantidos (correto)" : " | ERRADO");
+                    long total = 0;
+                    foreach (var a in apps) { int f; total += Limpeza.Limpar(a, out f); }
+                    var sobrou = cache.Where(File.Exists).ToList(); var sumiu = manter.Where(x => !File.Exists(x)).ToList();
+                    return apps.Count + " itens, " + total + " bytes" + (sobrou.Count == 0 && sumiu.Count == 0 ? " | cache apagado, dados mantidos (correto)" : " | ERRADO: sobrou " + string.Join(";", sobrou) + " sumiu " + string.Join(";", sumiu));
                 }
-                finally { Limpeza.Local = local; Limpeza.Roaming = roaming; try { Directory.Delete(raiz, true); } catch { } }
+                finally { Limpeza.Local = local; Limpeza.Roaming = roaming; Limpeza.Windows = win; try { Directory.Delete(raiz, true); } catch { } }
             });
-            T("Limpeza: o que seria apagado neste PC (só leitura)", () => string.Join(" | ", Limpeza.Detectar().Select(a => a.Nome + "=" + Util.Fmt(a.Bytes) + " em " + a.Pastas.Count + " pastas")));
+            T("Limpeza: o que seria apagado neste PC (só leitura)", () => string.Join(" | ", Limpeza.Detectar().Select(a => a.Nome + "=" + Util.Fmt(a.Bytes))));
             T("Atualização: assinatura", Atualizacao.AutoTeste);
 
             // Gravar e desfazer, numa chave de teste (não mexe em configuração real).

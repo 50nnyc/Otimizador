@@ -271,7 +271,7 @@ namespace Otimizador
             esq.Controls.Add(cbJogo);
             esq.Controls.Add(Botao("Atualizar lista de programas abertos", (s, e) => PreencherModoJogo()));
             chkEnergia = new CheckBox { Text = "Plano de energia no máximo enquanto o modo estiver ligado", AutoSize = true, Checked = App.Config.Get("mj.energia", "1") == "1" };
-            chkRamJogo = new CheckBox { Text = "Liberar RAM automaticamente (sem mexer no jogo)", AutoSize = true, Checked = App.Config.Get("mj.ram", "1") == "1" };
+            chkRamJogo = new CheckBox { Text = "Liberar RAM automaticamente (pode causar travadinhas com pouca RAM)", AutoSize = true, Checked = App.Config.Get("mj.ram", "0") == "1" };
             esq.Controls.Add(chkEnergia); esq.Controls.Add(chkRamJogo);
             btnModo = new Button { Width = 360, Height = 56, Font = new Font(Font.FontFamily, 13, FontStyle.Bold), Margin = new Padding(3, 14, 3, 3) };
             btnModo.Click += (s, e) => AlternarModo();
@@ -754,14 +754,17 @@ namespace Otimizador
         // =================================================================
         // ABA 7: LIMPEZA DE APLICATIVOS
         // =================================================================
-        FlowLayoutPanel painelLimpeza;
+        FlowLayoutPanel painelLimpeza; Label lblLimpeza, lblDisco;
 
         void MontarLimpeza()
         {
             var p = NovaAba("Limpeza de apps");
             var barra = Barra(DockStyle.Top);
             barra.Controls.Add(Botao("Procurar novamente", (s, e) => AtualizarLimpeza()));
-            barra.Controls.Add(Texto("Apaga o cache de aplicativos de música e do Discord. Libera espaço em disco (não é a memória RAM, que fica na aba Memória e Processos). A exclusão é definitiva; o app recria o cache conforme você usa."));
+            lblLimpeza = Texto("", true); barra.Controls.Add(lblLimpeza);
+            lblDisco = Texto(""); barra.Controls.Add(lblDisco);
+            barra.SetFlowBreak(lblDisco, true);
+            barra.Controls.Add(Texto("Libera espaço em disco (não é a memória RAM, que fica na aba Memória e Processos). A exclusão é definitiva. Os programas recriam o cache com o uso, e logo depois de limpar podem ficar um pouco mais lentos."));
             painelLimpeza = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) };
             p.Controls.Add(painelLimpeza); p.Controls.Add(barra); painelLimpeza.BringToFront();
             abas.SelectedIndexChanged += (s, e) => { if (abas.SelectedTab == p) AtualizarLimpeza(); };
@@ -773,15 +776,18 @@ namespace Otimizador
             EmSegundoPlano("Procurando aplicativos...", Limpeza.Detectar, lista =>
             {
                 painelLimpeza.SuspendLayout(); painelLimpeza.Controls.Clear();
-                if (lista.Count == 0) painelLimpeza.Controls.Add(Texto("Nenhum aplicativo compatível encontrado (Spotify, Deezer, TIDAL ou Discord)."));
+                lblLimpeza.Text = "Dá para liberar até " + Util.Fmt(lista.Where(x => x.ComoLimpar == null).Sum(x => (double)x.Bytes))
+                    + (Limpeza.TotalLiberado > 0 ? "   |   Já liberado por aqui: " + Util.Fmt(Limpeza.TotalLiberado) : "");
+                MostrarDisco();
+                if (lista.Count == 0) painelLimpeza.Controls.Add(Texto("Nada para limpar foi encontrado."));
                 foreach (var a in lista)
                 {
                     var alvo = a;
                     int largura = Math.Max(600, painelLimpeza.ClientSize.Width - 40);
-                    var caixa = new GroupBox { Text = a.Nome + " — " + Util.Fmt(a.Bytes) + " em cache", Width = largura, Padding = new Padding(8) };
+                    var caixa = new GroupBox { Text = a.Nome + " — " + Util.Fmt(a.Bytes) + (a.ComoLimpar == null ? " para liberar" : " ocupados"), Width = largura, Padding = new Padding(8) };
                     var desc = new Label { Text = "Apaga: " + a.Apaga + "\n\nMantém: " + a.Mantem, Location = new Point(12, 24), AutoSize = true, MaximumSize = new Size(largura - 200, 0) };
-                    var b = new Button { Text = a.Bytes > 0 ? "Limpar memória" : "Nada para limpar", Enabled = a.Bytes > 0, Location = new Point(largura - 170, 40), Size = new Size(150, 34) };
-                    b.Click += (s, e) => LimparApp(alvo);
+                    var b = new Button { Text = a.ComoLimpar != null ? "Como limpar" : a.Bytes > 0 ? "Limpar memória" : "Nada para limpar", Enabled = a.Bytes > 0, Location = new Point(largura - 170, 40), Size = new Size(150, 34) };
+                    b.Click += (s, e) => { if (alvo.ComoLimpar != null) Aviso(alvo.ComoLimpar); else LimparApp(alvo); };
                     caixa.Controls.Add(desc); caixa.Controls.Add(b);
                     caixa.Height = TextRenderer.MeasureText(desc.Text, Font, new Size(largura - 200, int.MaxValue), TextFormatFlags.WordBreak).Height + 56;   // mede com a fonte da janela
                     painelLimpeza.Controls.Add(caixa);
@@ -790,19 +796,34 @@ namespace Otimizador
             });
         }
 
+        // Aviso quando o disco do Windows está ficando cheio (menos de 10% ou de 15 GB livres).
+        void MostrarDisco()
+        {
+            try
+            {
+                var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
+                bool pouco = d.AvailableFreeSpace < 15L * 1073741824 || d.AvailableFreeSpace < d.TotalSize / 10;
+                lblDisco.Text = (pouco ? "ATENÇÃO, disco quase cheio: " : "Livre no disco: ") + Util.Fmt(d.AvailableFreeSpace) + " de " + Util.Fmt(d.TotalSize);
+                lblDisco.ForeColor = pouco ? Color.DarkRed : SystemColors.ControlText;
+            }
+            catch { lblDisco.Text = ""; }
+        }
+
         void LimparApp(AppLimpavel a)
         {
             bool aberto = a.Aberto;
-            string texto = "Apagar definitivamente " + Util.Fmt(a.Bytes) + " de cache do " + a.Nome + "?\n\nApaga: " + a.Apaga + "\n\nMantém: " + a.Mantem
+            if (aberto && a.ExigeFechado) { Aviso("Feche o " + a.Nome + " (inclusive o ícone perto do relógio) e clique de novo. Assim você não perde abas nem downloads em andamento."); return; }
+            string texto = "Apagar definitivamente " + Util.Fmt(a.Bytes) + " de " + a.Nome + "?\n\nApaga: " + a.Apaga + "\n\nMantém: " + a.Mantem
                 + (aberto ? "\n\nO " + a.Nome + " está aberto e será fechado (música ou chamada em andamento é interrompida)." : "");
             if (!Confirma(texto)) return;
             int falhas = 0;
             EmSegundoPlano("Limpando " + a.Nome + "...", () =>
             {
-                if (a.Aberto) Limpeza.Fechar(a);
+                if (a.Aberto) { if (a.ExigeFechado) throw new InvalidOperationException(a.Nome + " foi aberto de novo. Feche e tente outra vez."); Limpeza.Fechar(a); }
                 return Limpeza.Limpar(a, out falhas);
             }, liberado =>
             {
+                Limpeza.TotalLiberado += liberado;
                 Aviso(a.Nome + ": " + Util.Fmt(liberado) + " liberados." + (falhas > 0 ? "\n" + falhas + " arquivo(s) estavam em uso e ficaram." : ""));
                 AtualizarLimpeza();
             });

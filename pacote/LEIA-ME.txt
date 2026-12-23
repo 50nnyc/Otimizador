@@ -20,8 +20,10 @@ ABAS
   Configurações > Tela > Elementos gráficos. Feche e abra o jogo para valer.
 - Inicialização:desativar programas que abrem sozinhos com o Windows (igual ao Gerenciador de Tarefas).
 - Memória e Processos: consumo de RAM, finalizar tarefas, liberação automática de RAM.
-- Limpeza de apps: se houver Spotify, Deezer, TIDAL ou Discord, mostra quanto o cache ocupa e o botão
-  "Limpar memória", explicando o que apaga e o que mantém. Libera espaço em disco, não RAM.
+- Limpeza de apps: mostra quanto dá para liberar em música (Spotify, Deezer, TIDAL), Discord, Teams,
+  navegadores, Steam, sombreadores de vídeo, pip/npm, temporários, miniaturas e relatórios de erro.
+  Cada botão "Limpar memória" explica o que apaga e o que mantém. O WhatsApp só é medido.
+  Libera espaço em disco, não RAM.
 - Segurança: procura mineradores/vírus, tarefas agendadas suspeitas, exclusões do Defender,
   ameaças, e manda o Defender verificar arquivos/pastas. Exporta relatório HTML.
 
