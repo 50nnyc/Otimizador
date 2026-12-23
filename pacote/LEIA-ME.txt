@@ -2,11 +2,11 @@
 ==========================
 
 COMO USAR
-1. Extraia o zip e dê dois cliques em Otimizador.exe. Não precisa instalar nada (usa o .NET que já vem no Windows 10 e 11).
+1. Dê dois cliques em Otimizador-Setup.exe para instalar (usa o .NET que já vem no Windows 10 e 11).
 2. O Windows vai pedir permissão de administrador: aceite. Sem isso várias funções não funcionam.
 3. Se aparecer "O Windows protegeu o computador": clique em "Mais informações" > "Executar assim mesmo".
-   Isso aparece porque o programa não tem certificado digital pago. Ele não se conecta à internet.
-4. Na primeira vez ele pergunta se quer instalar (só copia para a pasta do usuário e cria atalhos).
+   Isso aparece porque o programa não tem certificado digital pago. A única conexão dele com a internet é para procurar atualizações (só aceita arquivos assinados por quem publica).
+4. As próximas versões: o próprio programa avisa e atualiza (menu Otimizador > Verificar atualizações).
 
 ABAS
 - Diagnóstico: nota do PC e o que corrigir (memória/XMP, pentes, driver, temperatura, disco, energia...).
@@ -20,6 +20,8 @@ ABAS
   Configurações > Tela > Elementos gráficos. Feche e abra o jogo para valer.
 - Inicialização:desativar programas que abrem sozinhos com o Windows (igual ao Gerenciador de Tarefas).
 - Memória e Processos: consumo de RAM, finalizar tarefas, liberação automática de RAM.
+- Limpeza de apps: se houver Spotify, Deezer, TIDAL ou Discord, mostra quanto o cache ocupa e o botão
+  "Limpar memória", explicando o que apaga e o que mantém. Libera espaço em disco, não RAM.
 - Segurança: procura mineradores/vírus, tarefas agendadas suspeitas, exclusões do Defender,
   ameaças, e manda o Defender verificar arquivos/pastas. Exporta relatório HTML.
 

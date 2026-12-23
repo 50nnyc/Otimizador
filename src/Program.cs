@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Security.Principal;
@@ -9,8 +9,6 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Otimizador")]
 [assembly: System.Reflection.AssemblyProduct("Otimizador")]
 [assembly: System.Reflection.AssemblyDescription("Otimizador de PC para jogos")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 
 namespace Otimizador
 {
@@ -25,12 +23,15 @@ namespace Otimizador
             App.Config = new Store("config.txt");
             App.Backup = new Store("backup.txt");
 
+            Atualizacao.LimparSobras();
             if (args.Length >= 2 && args[0] == "--autoteste") { AutoTeste.Rodar(args[1]); return; }
             int aba = 0;
             if (args.Length >= 2 && args[0] == "--aba") int.TryParse(args[1], out aba);
 
             Application.ThreadException += (s, e) => { App.Log("Erro: " + e.Exception); MessageBox.Show("Erro inesperado: " + e.Exception.Message, "Otimizador"); };
-            Application.Run(new MainForm(aba));
+            var janela = new MainForm(aba);
+            if (args.Length >= 1 && args[0] == "--desinstalar") janela.Shown += (s, e) => janela.Desinstalar();
+            Application.Run(janela);
         }
     }
 
@@ -63,6 +64,26 @@ namespace Otimizador
             T("Defender ameaças", () => Defender.Ameacas().Count.ToString());
             T("Diagnóstico", () => string.Join("\n        ", Diagnostico.Executar().Select(d => d.Status + " | " + d.Item + " | " + d.Valor)));
             T("Segurança", () => { var l = Seguranca.Verificar(); return l.Count + " achados\n        " + string.Join("\n        ", l.Select(a => a.Nivel + " | " + a.Cat + " | " + a.Titulo)); });
+
+            T("Limpeza: detectar e apagar só o cache (pastas falsas)", () =>
+            {
+                string local = Limpeza.Local, roaming = Limpeza.Roaming;
+                string raiz = Path.Combine(Path.GetTempPath(), "OtimizadorTeste-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Limpeza.Local = Path.Combine(raiz, "Local"); Limpeza.Roaming = Path.Combine(raiz, "Roaming");
+                    Func<string, string> criar = p => { string c = Path.Combine(raiz, p); Directory.CreateDirectory(Path.GetDirectoryName(c)); File.WriteAllBytes(c, new byte[1000]); return c; };
+                    var cache = new[] { criar(@"Local\Spotify\Data\ab\musica.file"), criar(@"Roaming\discord\Cache\Cache_Data\f_1"), criar(@"Roaming\deezer-desktop\Code Cache\js\x") };
+                    var manter = new[] { criar(@"Local\Spotify\prefs"), criar(@"Roaming\discord\Local Storage\leveldb\000.ldb"), criar(@"Roaming\deezer-desktop\IndexedDB\y") };
+                    var apps = Limpeza.Detectar();
+                    foreach (var a in apps) { int f; Limpeza.Limpar(a, out f); }
+                    bool ok = !cache.Any(File.Exists) && manter.All(File.Exists);
+                    return string.Join(", ", apps.Select(a => a.Nome + "=" + a.Bytes + "B")) + (ok ? " | cache apagado, login/configurações mantidos (correto)" : " | ERRADO");
+                }
+                finally { Limpeza.Local = local; Limpeza.Roaming = roaming; try { Directory.Delete(raiz, true); } catch { } }
+            });
+            T("Limpeza: o que seria apagado neste PC (só leitura)", () => string.Join(" | ", Limpeza.Detectar().Select(a => a.Nome + "=" + Util.Fmt(a.Bytes) + " em " + a.Pastas.Count + " pastas")));
+            T("Atualização: assinatura", Atualizacao.AutoTeste);
 
             // Gravar e desfazer, numa chave de teste (não mexe em configuração real).
             App.Backup = new Store("backup-teste.txt");

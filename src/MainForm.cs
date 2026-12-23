@@ -81,7 +81,7 @@ namespace Otimizador
 
         public MainForm(int abaInicial)
         {
-            Text = "Otimizador" + (App.Admin ? "" : "  (SEM administrador: várias funções ficam limitadas)");
+            Text = "Otimizador " + Versao.Atual + (App.Admin ? "" : "  (SEM administrador: várias funções ficam limitadas)");
             Size = new Size(1100, 720); MinimumSize = new Size(820, 520); StartPosition = FormStartPosition.CenterScreen;
             Font = SystemFonts.MessageBoxFont;
 
@@ -89,6 +89,7 @@ namespace Otimizador
             var mApp = new ToolStripMenuItem("Otimizador");
             mApp.DropDownItems.Add("Instalar no PC (atalhos na Área de Trabalho e Menu Iniciar)", null, (s, e) => Instalar());
             mApp.DropDownItems.Add("Restaurar tudo (desfazer as mudanças deste app)", null, (s, e) => RestaurarTudo());
+            mApp.DropDownItems.Add("Verificar atualizações (versão atual: " + Versao.Atual + ")", null, (s, e) => VerificarAtualizacao(true));
             mApp.DropDownItems.Add("Abrir registro de ações", null, (s, e) => { Directory.CreateDirectory(App.PastaDados); Process.Start("explorer.exe", "\"" + App.PastaDados + "\""); });
             mApp.DropDownItems.Add(new ToolStripSeparator());
             mApp.DropDownItems.Add("Desinstalar", null, (s, e) => Desinstalar());
@@ -106,6 +107,7 @@ namespace Otimizador
             MontarInicializacao();
             MontarMemoria();
             MontarSeguranca();
+            MontarLimpeza();
             if (abaInicial >= 0 && abaInicial < abas.TabCount) abas.SelectedIndex = abaInicial;
 
             Native.CpuPercent();
@@ -114,6 +116,7 @@ namespace Otimizador
             {
                 Tique(); relogio.Start(); RodarDiagnostico(); AtualizarOtimizacoes(); AtualizarInicializacao();
                 PerguntarInstalacao();
+                VerificarAtualizacao(false);
             };
             FormClosing += AoFechar;
         }
@@ -749,6 +752,95 @@ namespace Otimizador
         }
 
         // =================================================================
+        // ABA 7: LIMPEZA DE APLICATIVOS
+        // =================================================================
+        FlowLayoutPanel painelLimpeza;
+
+        void MontarLimpeza()
+        {
+            var p = NovaAba("Limpeza de apps");
+            var barra = Barra(DockStyle.Top);
+            barra.Controls.Add(Botao("Procurar novamente", (s, e) => AtualizarLimpeza()));
+            barra.Controls.Add(Texto("Apaga o cache de aplicativos de música e do Discord. Libera espaço em disco (não é a memória RAM, que fica na aba Memória e Processos). A exclusão é definitiva; o app recria o cache conforme você usa."));
+            painelLimpeza = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) };
+            p.Controls.Add(painelLimpeza); p.Controls.Add(barra); painelLimpeza.BringToFront();
+            abas.SelectedIndexChanged += (s, e) => { if (abas.SelectedTab == p) AtualizarLimpeza(); };
+            Shown += (s, e) => { if (abas.SelectedTab == p) AtualizarLimpeza(); };
+        }
+
+        void AtualizarLimpeza()
+        {
+            EmSegundoPlano("Procurando aplicativos...", Limpeza.Detectar, lista =>
+            {
+                painelLimpeza.SuspendLayout(); painelLimpeza.Controls.Clear();
+                if (lista.Count == 0) painelLimpeza.Controls.Add(Texto("Nenhum aplicativo compatível encontrado (Spotify, Deezer, TIDAL ou Discord)."));
+                foreach (var a in lista)
+                {
+                    var alvo = a;
+                    int largura = Math.Max(600, painelLimpeza.ClientSize.Width - 40);
+                    var caixa = new GroupBox { Text = a.Nome + " — " + Util.Fmt(a.Bytes) + " em cache", Width = largura, Padding = new Padding(8) };
+                    var desc = new Label { Text = "Apaga: " + a.Apaga + "\n\nMantém: " + a.Mantem, Location = new Point(12, 24), AutoSize = true, MaximumSize = new Size(largura - 200, 0) };
+                    var b = new Button { Text = a.Bytes > 0 ? "Limpar memória" : "Nada para limpar", Enabled = a.Bytes > 0, Location = new Point(largura - 170, 40), Size = new Size(150, 34) };
+                    b.Click += (s, e) => LimparApp(alvo);
+                    caixa.Controls.Add(desc); caixa.Controls.Add(b);
+                    caixa.Height = TextRenderer.MeasureText(desc.Text, Font, new Size(largura - 200, int.MaxValue), TextFormatFlags.WordBreak).Height + 56;   // mede com a fonte da janela
+                    painelLimpeza.Controls.Add(caixa);
+                }
+                painelLimpeza.ResumeLayout();
+            });
+        }
+
+        void LimparApp(AppLimpavel a)
+        {
+            bool aberto = a.Aberto;
+            string texto = "Apagar definitivamente " + Util.Fmt(a.Bytes) + " de cache do " + a.Nome + "?\n\nApaga: " + a.Apaga + "\n\nMantém: " + a.Mantem
+                + (aberto ? "\n\nO " + a.Nome + " está aberto e será fechado (música ou chamada em andamento é interrompida)." : "");
+            if (!Confirma(texto)) return;
+            int falhas = 0;
+            EmSegundoPlano("Limpando " + a.Nome + "...", () =>
+            {
+                if (a.Aberto) Limpeza.Fechar(a);
+                return Limpeza.Limpar(a, out falhas);
+            }, liberado =>
+            {
+                Aviso(a.Nome + ": " + Util.Fmt(liberado) + " liberados." + (falhas > 0 ? "\n" + falhas + " arquivo(s) estavam em uso e ficaram." : ""));
+                AtualizarLimpeza();
+            });
+        }
+
+        // =================================================================
+        // ATUALIZAÇÃO
+        // =================================================================
+        void VerificarAtualizacao(bool manual)
+        {
+            if (!Atualizacao.Configurada)
+            {
+                if (manual) Aviso("O endereço de atualização ainda não foi configurado nesta versão.");
+                return;
+            }
+            // Em segundo plano e sem travar a tela: sem internet, a verificação automática fica calada.
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                InfoAtualizacao info = null; string erro = null;
+                try { info = Atualizacao.Consultar(); } catch (Exception ex) { erro = ex.Message; App.Log("Atualização: " + ex.Message); }
+                try { BeginInvoke((Action)(() => OferecerAtualizacao(info, erro, manual))); } catch (InvalidOperationException) { }
+            });
+        }
+
+        void OferecerAtualizacao(InfoAtualizacao info, string erro, bool manual)
+        {
+            if (erro != null) { if (manual) Aviso("Não foi possível verificar: " + erro); return; }
+            if (info.Nova <= new Version(Versao.Atual)) { if (manual) Aviso("Você já está na versão mais recente (" + Versao.Atual + ")."); return; }
+            if (!Confirma("Há uma versão nova: " + info.Nova.ToString(3) + " (você tem a " + Versao.Atual + ").\n\nBaixar e atualizar agora? O Otimizador vai reiniciar.")) return;
+            EmSegundoPlano("Baixando a atualização...", () => Atualizacao.Instalar(info), r =>
+            {
+                if (r != null) { Aviso(r); return; }
+                Process.Start(Application.ExecutablePath);
+                Close();
+            });
+        }
+
+        // =================================================================
         // INSTALAÇÃO
         // =================================================================
         static void Atalho(string lnk, string alvo)
@@ -783,7 +875,7 @@ namespace Otimizador
             catch (Exception ex) { Aviso("Não foi possível instalar: " + ex.Message); }
         }
 
-        void Desinstalar()
+        public void Desinstalar()
         {
             var r = MessageBox.Show(this, "Antes de desinstalar, desfazer as mudanças feitas pelo app (otimizações, inicialização, Modo Jogo)?\n\nSim = desfaz e desinstala\nNão = só desinstala\nCancelar = não faz nada", "Desinstalar", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return;
@@ -794,6 +886,7 @@ namespace Otimizador
             }
             try { File.Delete(AtalhoDesktop); } catch { }
             try { File.Delete(AtalhoMenu); } catch { }
+            try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Versao.ChaveDesinstalar, false); } catch { }
             App.Log("Desinstalado");
             string apagar = "";
             if (Directory.Exists(App.PastaInstalacao)) apagar += " & rmdir /s /q \"" + App.PastaInstalacao + "\"";
