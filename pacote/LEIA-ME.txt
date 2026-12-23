@@ -1,0 +1,32 @@
+﻿OTIMIZADOR - PC para jogos
+==========================
+
+COMO USAR
+1. Extraia o zip e dê dois cliques em Otimizador.exe. Não precisa instalar nada (usa o .NET que já vem no Windows 10 e 11).
+2. O Windows vai pedir permissão de administrador: aceite. Sem isso várias funções não funcionam.
+3. Se aparecer "O Windows protegeu o computador": clique em "Mais informações" > "Executar assim mesmo".
+   Isso aparece porque o programa não tem certificado digital pago. Ele não se conecta à internet.
+4. Na primeira vez ele pergunta se quer instalar (só copia para a pasta do usuário e cria atalhos).
+
+ABAS
+- Diagnóstico: nota do PC e o que corrigir (memória/XMP, pentes, driver, temperatura, disco, energia...).
+- Otimizações: plano de energia máximo, gravação do Game Bar, Modo de Jogo, HAGS. Tudo reversível.
+- Modo Jogo: um clique para focar no jogo (energia no máximo, sem apagar a tela nem suspender,
+  fecha o que você marcar, libera RAM). Ao desativar, tudo volta.
+  O Otimizador não mexe no jogo nem no anticheat (ex.: Tibia/client e BattlEye): nunca os abre,
+  nunca muda a prioridade deles, nem os fecha.
+  Placa de vídeo do jogo (na aba Modo Jogo): em PC com vídeo integrado e dedicado, avisa quando
+  um jogo (ex.: Tibia) está na placa integrada e oferece forçar a dedicada. É a mesma opção de
+  Configurações > Tela > Elementos gráficos. Feche e abra o jogo para valer.
+- Inicialização:desativar programas que abrem sozinhos com o Windows (igual ao Gerenciador de Tarefas).
+- Memória e Processos: consumo de RAM, finalizar tarefas, liberação automática de RAM.
+- Segurança: procura mineradores/vírus, tarefas agendadas suspeitas, exclusões do Defender,
+  ameaças, e manda o Defender verificar arquivos/pastas. Exporta relatório HTML.
+
+SEGURANÇA DAS MUDANÇAS
+- Antes da primeira mudança ele cria um ponto de restauração do Windows.
+- Toda mudança guarda a configuração original: menu Otimizador > "Restaurar tudo" desfaz.
+- Antes de desativar/apagar tarefas, guarda uma cópia em Área de Trabalho\Evidencias-Otimizador.
+- Registro de tudo o que foi feito: menu Otimizador > "Abrir registro de ações".
+
+DESINSTALAR: menu Otimizador > Desinstalar (oferece desfazer as mudanças antes).
