@@ -24,7 +24,7 @@ ABAS
   navegadores, Steam, sombreadores de vídeo, pip/npm, temporários, miniaturas e relatórios de erro.
   Cada botão "Limpar memória" explica o que apaga e o que mantém. O WhatsApp só é medido.
   Libera espaço em disco, não RAM.
-- Segurança: procura mineradores/vírus, tarefas agendadas suspeitas, exclusões do Defender,
+- Segurança: antes de cada verificação atualiza o banco do Defender e as regras de ameaças. Procura mineradores/vírus, tarefas agendadas suspeitas, exclusões do Defender,
   ameaças, e manda o Defender verificar arquivos/pastas. Exporta relatório HTML.
 
 SEGURANÇA DAS MUDANÇAS

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -20,7 +20,7 @@ namespace Otimizador
     {
         public static bool Configurada { get { return Versao.UrlBase != ""; } }
 
-        static byte[] Baixar(string nome)
+        public static byte[] Baixar(string nome)
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
             using (var w = new WebClient())

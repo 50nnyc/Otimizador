@@ -94,6 +94,14 @@ namespace Otimizador
             });
             T("Limpeza: o que seria apagado neste PC (só leitura)", () => string.Join(" | ", Limpeza.Detectar().Select(a => a.Nome + "=" + Util.Fmt(a.Bytes))));
             T("Atualização: assinatura", Atualizacao.AutoTeste);
+            T("Regras extras: leitura", () =>
+            {
+                var r = RegrasExtras.Ler(Encoding.UTF8.GetBytes("# c\ndata=2026-12-23\nminerador=ameaca-teste\ncomando=ab\nporta=1234\n"));
+                var antes = BancoAmeacas.Extras; BancoAmeacas.Extras = r;
+                bool ok = r.Total == 2 && Regras.EhMinerador("x AMEACA-TESTE y") && Regras.EhPortaSuspeita(1234) && Regras.EhPortaSuspeita(3333) && !Regras.EhMinerador("notepad");
+                BancoAmeacas.Extras = antes;
+                return ok ? "regras somadas às do programa (correto)" : "ERRADO: " + r.Total;
+            });
 
             // Gravar e desfazer, numa chave de teste (não mexe em configuração real).
             App.Backup = new Store("backup-teste.txt");

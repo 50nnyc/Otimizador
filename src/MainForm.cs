@@ -570,11 +570,11 @@ namespace Otimizador
         // =================================================================
         // ABA 6: SEGURANÇA
         // =================================================================
-        ListView lvAchados, lvTarefas, lvExcl, lvAmeacas; TextBox txtCaminho; Label lblScan;
+        Label lblUltima; TabPage abaSeguranca; ListView lvAchados, lvTarefas, lvExcl, lvAmeacas; TextBox txtCaminho; Label lblScan;
 
         void MontarSeguranca()
         {
-            var p = NovaAba("Segurança");
+            var p = NovaAba("Segurança"); abaSeguranca = p;
             var sub = new TabControl { Dock = DockStyle.Fill };
             p.Controls.Add(sub);
 
@@ -584,7 +584,8 @@ namespace Otimizador
             var b1 = Barra(DockStyle.Top);
             b1.Controls.Add(Botao("Verificar agora (mineração, vírus, persistência)", (s, e) => VerificarSeguranca()));
             b1.Controls.Add(Botao("Exportar relatório (HTML)", (s, e) => Exportar()));
-            b1.Controls.Add(Texto("Somente leitura. Clique duas vezes num item para ver o detalhe completo."));
+            lblUltima = Texto("", true); b1.Controls.Add(lblUltima); MostrarUltimaVerificacao();
+            b1.Controls.Add(Texto("Antes de procurar, atualiza o banco do Defender e as regras. Não remove nada. Clique duas vezes num item para ver o detalhe completo."));
             t1.Controls.Add(lvAchados); t1.Controls.Add(b1); lvAchados.BringToFront();
             lvAchados.DoubleClick += (s, e) => { if (lvAchados.SelectedItems.Count > 0) { var a = (Achado)lvAchados.SelectedItems[0].Tag; MostrarTexto(a.Titulo, a.Nivel + " | " + a.Cat + "\r\n\r\n" + a.Titulo + "\r\n\r\n" + a.Detalhe); } };
 
@@ -634,14 +635,26 @@ namespace Otimizador
 
         void VerificarSeguranca()
         {
-            EmSegundoPlano("Verificando segurança (cerca de 1 minuto)...", Seguranca.Verificar, l =>
+            EmSegundoPlano("Atualizando o banco de ameaças e verificando (pode levar alguns minutos)...", Seguranca.Verificar, l =>
             {
                 ultimosAchados = l;
                 lvAchados.BeginUpdate(); lvAchados.Items.Clear();
                 foreach (var a in l) lvAchados.Items.Add(new ListViewItem(new[] { a.Nivel, a.Cat, a.Titulo, a.Detalhe }) { Tag = a, BackColor = Cor(a.Nivel) });
-                if (l.Count == 0) lvAchados.Items.Add(new ListViewItem(new[] { "OK", "", "Nenhum sinal de mineração ou malware encontrado por estes testes.", "Não é garantia de que está limpo." }) { BackColor = Cor("OK") });
+                MostrarUltimaVerificacao();
+                if (l.All(x => x.Cat == "Atualização")) lvAchados.Items.Add(new ListViewItem(new[] { "OK", "", "Nenhum sinal de mineração ou malware encontrado por estes testes.", "Não é garantia de que está limpo." }) { BackColor = Cor("OK") });
                 lvAchados.EndUpdate();
             });
+        }
+
+        // Avisa (também no nome da aba) quando a última verificação tem mais de 30 dias.
+        void MostrarUltimaVerificacao()
+        {
+            DateTime d;
+            bool tem = DateTime.TryParseExact(App.Config.Get("seg.ultima", ""), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d);
+            int dias = tem ? (DateTime.Today - d).Days : 0;
+            lblUltima.Text = !tem ? "Ainda não verificado." : "Última verificação: " + (dias <= 0 ? "hoje" : "há " + dias + " dia(s)");
+            lblUltima.ForeColor = dias > 30 ? Color.DarkRed : SystemColors.ControlText;
+            abaSeguranca.Text = dias > 30 ? "Segurança (verificar)" : "Segurança";
         }
 
         void MostrarTexto(string titulo, string texto)

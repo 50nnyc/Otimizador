@@ -9,3 +9,7 @@ Instalador para quem ainda não tem:
 https://raw.githubusercontent.com/50nnyc/Otimizador/atualizacoes/Otimizador-Setup.exe
 
 A chave que assina fica em `%USERPROFILE%\.otimizador\chave-privada.xml`. Faça uma cópia e não a envie a ninguém.
+
+## Acrescentar uma ameaça nova, sem lançar versão
+
+Edite `regras\regras.txt`, mude a `data` para hoje e rode `.\publicar.ps1`. Quem já tem o programa baixa a lista na próxima verificação.

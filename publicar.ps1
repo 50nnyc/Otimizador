@@ -1,4 +1,4 @@
-# Publica a versao atual: compila, assina e envia os arquivos para o ramo "atualizacoes" do GitHub,
+﻿# Publica a versao atual: compila, assina e envia os arquivos para o ramo "atualizacoes" do GitHub,
 # que e de onde os programas instalados baixam as novidades. O ramo guarda so a ultima versao.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -16,7 +16,7 @@ $versao = [regex]::Match((Get-Content src\Versao.cs -Raw), 'Atual = "([\d.]+)"')
 $env:GIT_INDEX_FILE = "$PSScriptRoot\bin\indice-publicacao"
 try {
     Remove-Item $env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
-    foreach ($nome in 'Otimizador.exe', 'Otimizador-Setup.exe', 'atualizacao.txt') {
+    foreach ($nome in 'Otimizador.exe', 'Otimizador-Setup.exe', 'atualizacao.txt', 'regras.txt', 'regras.sig') {
         $hash = Invoke-Git hash-object -w --no-filters "dist\$nome"
         Invoke-Git update-index --add --cacheinfo "100644,$hash,$nome"
     }

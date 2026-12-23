@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -506,6 +506,7 @@ namespace Otimizador
 
         public static List<Achado> Verificar()
         {
+            var atualizacoes = BancoAmeacas.Atualizar();   // primeiro o banco de ameaças, depois a busca
             var l = new List<Achado>();
             string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var exclusoes = Defender.Exclusoes();
@@ -522,7 +523,7 @@ namespace Otimizador
                 if (pid == eu || pid <= 4) continue;
                 if (cam.StartsWith(@"\\?\")) cam = cam.Substring(4);
                 var motivos = new List<string>(); string nivel = "";
-                if (Regras.Minerador.IsMatch(nome + " " + cmd)) { motivos.Add("nome/parâmetros típicos de minerador"); nivel = "Alto"; }
+                if (Regras.EhMinerador(nome + " " + cmd)) { motivos.Add("nome/parâmetros típicos de minerador"); nivel = "Alto"; }
                 if (cam != "" && Regras.NomesSistema.Contains(nome, StringComparer.OrdinalIgnoreCase) && !cam.StartsWith(win, StringComparison.OrdinalIgnoreCase)) { motivos.Add("nome de processo do Windows rodando fora da pasta do Windows (disfarce)"); nivel = "Alto"; }
                 if (Regras.Interpretador.IsMatch(cmd)) { motivos.Add("interpretador rodando arquivo de ProgramData/AppData/Temp"); nivel = "Alto"; }
                 if (cam != "" && !cam.StartsWith(win, StringComparison.OrdinalIgnoreCase))
@@ -539,7 +540,7 @@ namespace Otimizador
                         }
                     }
                 }
-                if (Regras.Lolbin.IsMatch(cmd) && nivel == "") { motivos.Add("linha de comando típica de malware"); nivel = "Médio"; }
+                if (Regras.EhComandoSuspeito(cmd) && nivel == "") { motivos.Add("linha de comando típica de malware"); nivel = "Médio"; }
                 if (nivel != "") l.Add(new Achado { Nivel = nivel, Cat = "Processo", Titulo = nome + " (PID " + pid + ")", Detalhe = string.Join("; ", motivos) + " | " + cam + " | " + cmd });
             }
 
@@ -550,7 +551,7 @@ namespace Otimizador
                 if (!m.Success) continue;
                 string ip = m.Groups[1].Value; int porta = int.Parse(m.Groups[2].Value); int pid = int.Parse(m.Groups[3].Value);
                 if (ip == "0.0.0.0" || ip.StartsWith("127.") || ip == "[::]" || porta == 0) continue;
-                if (Regras.PortasMineracao.Contains(porta))
+                if (Regras.EhPortaSuspeita(porta))
                 {
                     string nome; nomePorPid.TryGetValue(pid, out nome);
                     l.Add(new Achado { Nivel = "Médio", Cat = "Rede", Titulo = (nome ?? "?") + " (PID " + pid + ") → " + ip + ":" + porta, Detalhe = "Porta típica de pool de mineração." });
@@ -605,7 +606,8 @@ namespace Otimizador
             }
             catch { }
 
-            return l.OrderBy(a => Nivel(a.Nivel)).ThenBy(a => a.Cat).ToList();
+            App.Config.Set("seg.ultima", DateTime.Now.ToString("yyyy-MM-dd"));
+            return atualizacoes.Concat(l.OrderBy(a => Nivel(a.Nivel)).ThenBy(a => a.Cat)).ToList();
         }
 
         static IEnumerable<string> Executaveis(string pasta, int profundidade, int limite)

@@ -1,0 +1,7 @@
+# Regras extras de ameaças. Somam-se às que já vêm no programa.
+# Para acrescentar: escreva a regra, mude a "data" para hoje e rode .\publicar.ps1
+#
+# minerador=nome-do-programa-ou-trecho-do-comando   (nível Alto)
+# comando=trecho de linha de comando suspeita       (nível Médio)
+# porta=9999                                        (porta de pool de mineração)
+data=2026-12-23

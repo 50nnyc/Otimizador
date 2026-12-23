@@ -44,6 +44,8 @@ $versao = [regex]::Match((Get-Content "$raiz\src\Versao.cs" -Raw), 'Atual = "([\
 if (Test-Path $chave) {
     $rsa = New-Rsa; $rsa.FromXmlString((Get-Content $chave -Raw))
     $ass = [Convert]::ToBase64String($rsa.SignData([IO.File]::ReadAllBytes("$raiz\dist\Otimizador.exe"), 'SHA256'))
+    Copy-Item "$raiz\regras\regras.txt" "$raiz\dist\regras.txt" -Force
+    Set-Content "$raiz\dist\regras.sig" ([Convert]::ToBase64String($rsa.SignData([IO.File]::ReadAllBytes("$raiz\dist\regras.txt"), 'SHA256'))) -Encoding ASCII
     Set-Content "$raiz\dist\atualizacao.txt" "versao=$versao", "arquivo=Otimizador.exe", "assinatura=$ass" -Encoding ASCII
 } else {
     Remove-Item "$raiz\dist\atualizacao.txt" -ErrorAction SilentlyContinue

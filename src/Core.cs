@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -209,13 +209,19 @@ namespace Otimizador
         public static readonly string[] IntocaveisJogo = { "client", "client_launcher", "Tibia", "BEService", "BEDaisy", "BEClient", "BEClient_x64", "BEClient_x86" };
         public static readonly int[] PortasMineracao = { 3333, 4444, 5555, 7777, 14433, 14444, 45560, 45700, 10128, 6666 };
 
+        // As regras do programa mais as baixadas antes da verificação (BancoAmeacas).
+        static bool Contem(IEnumerable<string> termos, string s) { return termos.Any(x => s.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0); }
+        public static bool EhMinerador(string s) { return Minerador.IsMatch(s) || Contem(BancoAmeacas.Extras.Mineradores, s); }
+        public static bool EhComandoSuspeito(string s) { return Lolbin.IsMatch(s) || Contem(BancoAmeacas.Extras.Comandos, s); }
+        public static bool EhPortaSuspeita(int p) { return PortasMineracao.Contains(p) || BancoAmeacas.Extras.Portas.Contains(p); }
+
         // Devolve (nível, motivo) para um comando que inicia sozinho (tarefa, registro, serviço). Nível "" = nada suspeito.
         public static string[] AvaliarComando(string nome, string cmd)
         {
             string t = (nome ?? "") + " " + (cmd ?? "");
-            if (Minerador.IsMatch(t)) return new[] { "Alto", "Parâmetros típicos de minerador de criptomoeda" };
+            if (EhMinerador(t)) return new[] { "Alto", "Parâmetros típicos de minerador de criptomoeda" };
             if (Interpretador.IsMatch(cmd ?? "")) return new[] { "Alto", "Interpretador (node/python/script) rodando arquivo de ProgramData/AppData/Temp: técnica comum de malware que rouba senhas" };
-            if (Lolbin.IsMatch(cmd ?? "")) return new[] { "Médio", "Comando típico de malware (script oculto/codificado)" };
+            if (EhComandoSuspeito(cmd ?? "")) return new[] { "Médio", "Comando típico de malware (script oculto/codificado)" };
             if (LocalTemp.IsMatch(cmd ?? "")) return new[] { "Médio", "Inicia a partir de pasta temporária/Downloads/Público" };
             return new[] { "", "" };
         }
