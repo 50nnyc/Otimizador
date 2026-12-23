@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace Otimizador
 {
-    class MainForm : Form
+    partial class MainForm : Form
     {
         readonly TabControl abas = new TabControl { Dock = DockStyle.Fill };
         readonly ToolStripStatusLabel stCpu = new ToolStripStatusLabel(), stRam = new ToolStripStatusLabel(), stMsg = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -108,6 +108,7 @@ namespace Otimizador
             MontarMemoria();
             MontarSeguranca();
             MontarLimpeza();
+            MontarPartida();
             if (abaInicial >= 0 && abaInicial < abas.TabCount) abas.SelectedIndex = abaInicial;
 
             Native.CpuPercent();
@@ -506,6 +507,7 @@ namespace Otimizador
             double usoPct = 100.0 * (total - livre) / total;
             stCpu.Text = "CPU: " + cpu.ToString("N0") + "%";
             stRam.Text = "RAM: " + Util.Fmt(total - livre) + " de " + Util.Fmt(total) + " (" + usoPct.ToString("N0") + "%)" + (ModoJogo.Ativo ? "   |   MODO JOGO LIGADO" : "");
+            TiquePartida(cpu, usoPct);
             if (abas.SelectedTab != null && abas.SelectedTab.Text == "Memória e Processos") AtualizarProcessos();
             if (chkAuto.Checked && usoPct >= (double)nudLimite.Value && (DateTime.Now - ultimaLiberacao).TotalSeconds >= 60) Liberar(false);
         }
@@ -928,15 +930,16 @@ namespace Otimizador
             if (apagar != "")
                 Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 2 /nobreak >nul" + apagar) { CreateNoWindow = true, UseShellExecute = false });
             Aviso("Desinstalado. " + (r == DialogResult.No ? "As configurações originais guardadas ficaram em " + App.PastaDados + " (caso queira restaurar depois)." : ""));
-            relogio.Stop(); timerJogo.Stop(); FormClosing -= AoFechar; Close();
+            relogio.Stop(); timerJogo.Stop(); EncerrarPartida(false); FormClosing -= AoFechar; Close();
         }
 
         void AoFechar(object sender, FormClosingEventArgs e)
         {
-            if (!ModoJogo.Ativo) return;
+            if (!ModoJogo.Ativo) { EncerrarPartida(true); return; }
             var r = MessageBox.Show(this, "O Modo Jogo está ligado. Desativar antes de sair (volta o plano de energia)?", "Otimizador", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) { e.Cancel = true; return; }
             if (r == DialogResult.Yes) DesativarModo(true);
+            EncerrarPartida(true);
         }
     }
 }

@@ -103,6 +103,31 @@ namespace Otimizador
                 return ok ? "regras somadas às do programa (correto)" : "ERRADO: " + r.Total;
             });
 
+            T("Partida: modo de eficiência num processo de teste", () =>
+            {
+                var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false });
+                try
+                {
+                    bool a = Economia.Definir(p.Id, true); p.Refresh(); var durante = p.PriorityClass;
+                    bool b = Economia.Definir(p.Id, false); p.Refresh(); var depois = p.PriorityClass;
+                    return (a && b && durante == System.Diagnostics.ProcessPriorityClass.BelowNormal && depois == System.Diagnostics.ProcessPriorityClass.Normal ? "correto: " : "ERRADO: ") + durante + " -> " + depois;
+                }
+                finally { p.Kill(); }
+            });
+            T("Partida: veredito da rede", () =>
+            {
+                Func<long, int, System.Collections.Generic.List<long>> fixo = (v, n) => Enumerable.Repeat(v, n).ToList();
+                var ruim = fixo(20, 40); ruim.AddRange(fixo(-1, 10));
+                return "rede local ruim: " + Sessao.VereditoRede(ruim, fixo(30, 50)) + "\n        operadora: " + Sessao.VereditoRede(fixo(2, 50), ruim) + "\n        boa: " + Sessao.VereditoRede(fixo(2, 50), fixo(30, 50));
+            });
+            T("Partida: checagem antes de jogar", () => string.Join("\n        ", Checagem.Executar().Select(x => string.Join(" | ", x))));
+            T("Partida: medições reais de 30 s", () =>
+            {
+                var s = new Sessao("teste");
+                for (int i = 0; i < 15; i++) { s.Amostra(50, 50); System.Threading.Thread.Sleep(2000); }
+                return "jogo aberto = " + (Sessao.JogoAberto() ?? "nenhum") + "\n" + s.Relatorio();
+            });
+
             // Gravar e desfazer, numa chave de teste (não mexe em configuração real).
             App.Backup = new Store("backup-teste.txt");
             T("Registro: gravar e desfazer", () =>

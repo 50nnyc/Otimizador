@@ -709,8 +709,8 @@ namespace Otimizador
                 foreach (var linha in o.Split('\n').Where(x => x.Contains(",")))
                 {
                     var p = linha.Split(',').Select(x => x.Trim()).ToArray();
-                    int temp; int.TryParse(p[1], out temp);
-                    string valor = p[0] + ": " + p[1] + " °C, uso " + p[2] + "%, " + p[3] + " W";
+                    double temp; Sessao.Numero(p[1], out temp);
+                    string valor = p[0] + ": " + temp.ToString("N0") + " °C, uso " + p[2] + "%, " + p[3] + " W";
                     if (temp >= 83) Add(l, "Problema", "Temperatura da placa de vídeo", valor, "Quente demais: a placa reduz a velocidade sozinha. Limpe o pó, melhore a ventilação do gabinete.");
                     else Add(l, "OK", "Temperatura da placa de vídeo", valor, temp == 0 ? "" : "Confira de novo durante um jogo.");
                 }
